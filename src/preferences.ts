@@ -1,3 +1,4 @@
+import { bindSettingsTabs } from './settings-tabs.js';
 import { bindBackup } from './preferences/backup';
 /**
  * Zotero JournalFlow - Preferences Controller (TypeScript Source)
@@ -29,6 +30,7 @@ export function initPreferencesPane(win: any): void {
   const controller = new AbortController();
   pane._journalFlowAbort = controller;
   const { signal } = controller;
+  bindSettingsTabs(pane, signal);
 
   const cleanup = () => {
     controller.abort();

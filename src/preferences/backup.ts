@@ -53,6 +53,12 @@ export function bindBackup(doc: Document, win: any, signal: AbortSignal, zot: an
     sync();
     const list = await backup!.list();
     if (signal.aborted || generation !== serial || root !== backup!.root) return;
+    if (!list.length) {
+      const empty = doc.createElementNS('http://www.w3.org/1999/xhtml', 'option');
+      empty.setAttribute('value', '');
+      empty.setAttribute('data-l10n-id', message('empty'));
+      history.appendChild(empty);
+    }
     for (const id of list) {
       const option = doc.createElementNS('http://www.w3.org/1999/xhtml','option') as HTMLOptionElement;
       option.value = id;

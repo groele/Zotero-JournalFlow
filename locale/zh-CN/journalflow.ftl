@@ -225,3 +225,8 @@ journalflow-archive-working = 正在处理…
 journalflow-archive-range = 间隔应为 1–168 小时，保留份数应为 2–100 份。
 journalflow-feed-state-write-failed = 未能保存阅读标记。请检查磁盘与状态文件后重试。
 journalflow-feed-subscription-write-failed = 订阅未保存。请检查订阅数据，或从备份恢复。
+
+journalflow-settings-tab-0 = 工作区
+journalflow-settings-tab-1 = 订阅更新
+journalflow-settings-tab-2 = 媒体显示
+journalflow-settings-tab-3 = 存储维护

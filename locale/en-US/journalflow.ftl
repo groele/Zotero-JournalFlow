@@ -225,3 +225,8 @@ journalflow-archive-working = Working…
 journalflow-archive-range = Use 1–168 hours and keep 2–100 backups.
 journalflow-feed-state-write-failed = Could not save reading marks. Check your disk and state file, then retry.
 journalflow-feed-subscription-write-failed = Subscriptions not saved. Check the subscription data or restore a backup.
+
+journalflow-settings-tab-0 = Workspace
+journalflow-settings-tab-1 = Feeds
+journalflow-settings-tab-2 = Media
+journalflow-settings-tab-3 = Storage
