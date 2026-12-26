@@ -157,9 +157,10 @@ test('profile isolation, default fallback, cross-plugin exclusions, dedupe, prun
  const manifest=JSON.parse(disk.get(windows.join(manual,'manifest.json')));
  assert.equal(manifest.plugin,name);
  assert.equal(manifest.format,'zotero-flow-snapshot');
- assert.equal(manifest.schema,1);
+ assert.equal(manifest.schema,2);
  assert.equal(manifest.files[0].sha256.length,64);
- assert.match(manual,/\\backups\\p-[0-9a-f]{32}\\snapshots\\\d{8}T\d{6}Z-[a-f0-9]{16}$/);
+ assert.equal(windows.dirname(manual),windows.join(def,name));
+ assert.match(id,/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_手动备份$/);
  assert.deepEqual(toPlain(await api.read(def,id)),files);
  assert.equal(await api.save(def,files,'auto',2),manual);
  const before=await api.save(def,files,'pre-restore',2);
@@ -169,7 +170,7 @@ test('profile isolation, default fallback, cross-plugin exclusions, dedupe, prun
  }
  assert.equal((await api.list(def)).length,4);
  assert.ok(disk.has(before)&&disk.has(manual));
- const work=windows.join(manual,'data','journal.json');
+ const work=windows.join(manual,'journal.json');
  disk.set(work,'{"test":2}');
  await assert.rejects(api.read(def,id));
  z.Profile.dir+='2';

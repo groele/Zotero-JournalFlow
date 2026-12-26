@@ -4,11 +4,17 @@ import type { BackupOptions } from './location'
 type Kind = 'manual' | 'auto' | 'pre-restore'
 interface Entry { path: string; bytes: number; sha256: string }
 interface Manifest {
-  format: string; schema: number; plugin: string; addonId: string
+  format: string; utcOffset?: number; schema: number; plugin: string; addonId: string
   pluginVersion: string; profile: string; snapshot: string; createdAt: string
   kind: Kind; files: Entry[]
 }
-const validId = /^\d{8}T\d{6}Z-[a-f0-9]{16}$/
+const legacyId = /^\d{8}T\d{6}Z-[a-f0-9]{16}$/
+const flatId = /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_(手动备份|自动备份|恢复前备份)(?:_[a-f0-9]{16})?$/
+const labels = { manual: '手动备份', auto: '自动备份', 'pre-restore': '恢复前备份' }
+function localName(createdAt: string, offset: number, kind: Kind) {
+  const local = new Date(Date.parse(createdAt) + offset * 60000)
+  return local.toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-') + '_' + labels[kind]
+}
 const format = 'zotero-flow-snapshot'
 const limit = 128 * 1024 * 1024
 const own = (value: object, keys: string[]) =>
@@ -29,51 +35,59 @@ export function createBackup(options: BackupOptions) {
   const locations = backupPaths(options)
   const { directory, validateRoot, direct, inspectTree, digest } = locations
   const join = (...names: string[]): string => path.join(...names)
-  const child = (dir: string, name: string) => join(dir, 'data', ...name.split('/'))
+  // The logical path remains stable for restore. "+" cannot occur in a logical segment.
+  const child = (dir: string, name: string, schema: number) => schema === 1
+    ? join(dir, 'data', ...name.split('/')) : join(dir, name.replaceAll('/', '+'))
+  const legacy = (base: string, profile: string) => join(base, 'backups', profile, 'snapshots')
+  const locate = (base: string, profile: string, id: string) =>
+    join(legacyId.test(id) ? legacy(base, profile) : base, id)
   const folders = async (root: string) => {
     const profile = await locations.profile()
-    const snapshots = join(directory(await locations.resolve(root)), 'backups', profile, 'snapshots')
+    const snapshots = directory(await locations.resolve(root))
     await inspectTree(snapshots)
     return { snapshots, profile }
   }
-  async function ids(snapshots: string): Promise<string[]> {
-    if (!await io.exists(snapshots)) return []
-    const children: string[] = await io.getChildren(snapshots)
-    return children.map(file => path.filename(file)).filter(id => validId.test(id)).sort().reverse()
+  async function ids(base: string, pattern: RegExp): Promise<string[]> {
+    await inspectTree(base)
+    if (!await io.exists(base)) return []
+    const children: string[] = await io.getChildren(base)
+    return children.map(file => path.filename(file)).filter(id => pattern.test(id))
   }
   async function list(root: string) {
     const { snapshots, profile } = await folders(root)
-    const all = await ids(snapshots)
-    for (let i = 0; i < all.length;) {
-      let end = i + 1
-      while (end < all.length && all[i].slice(0, 15) === all[end].slice(0, 15)) end++
-      if (end > i + 1) {
-        const group = []
-        for (const id of all.slice(i, end)) {
-          const m = await metadata(join(snapshots, id), profile, id).catch(() => undefined)
-          group.push({ id, created: m?.createdAt || '' })
-        }
-        group.sort((a,b) => b.created.localeCompare(a.created))
-        all.splice(i, end - i, ...group.map(g => g.id))
-      }
-      i = end
+    const rows: { id: string; time: string }[] = []
+    for (const id of await ids(snapshots, flatId)) {
+      const m = await metadata(join(snapshots, id), profile, id).catch(() => undefined)
+      if (m) rows.push({ id, time: m.createdAt })
     }
-    return all
+    // Only the old layout has a profile-specific parent for damaged records.
+    for (const id of await ids(legacy(snapshots, profile), legacyId)) {
+      const m = await metadata(locate(snapshots, profile, id), profile, id).catch(() => undefined)
+      rows.push({ id, time: m?.createdAt ?? '' })
+    }
+    return rows.sort((a,b) => b.time.localeCompare(a.time) || b.id.localeCompare(a.id)).map(row => row.id)
   }
 
   async function metadata(dir: string, profile: string, id: string) {
-    ensure(validId.test(id))
+    ensure(typeof id === 'string' && (legacyId.test(id) || flatId.test(id)))
     await inspectTree(dir)
     const meta = join(dir, 'manifest.json')
     ensure((await direct(meta, 'regular')).size <= 512 * 1024)
     const m: Manifest = JSON.parse(await io.readUTF8(meta))
-    ensure(own(m, ['format','schema','plugin','addonId','pluginVersion','profile','snapshot','createdAt','kind','files']))
-    ensure(m.format === format && m.schema === 1 && m.plugin === plugin && m.addonId === addonId &&
+    ensure(own(m, [...(legacyId.test(id) ? [] : ["utcOffset"]), 'format','schema','plugin','addonId','pluginVersion','profile','snapshot','createdAt','kind','files']))
+    ensure(m.format === format && m.schema === (legacyId.test(id) ? 1 : 2) && m.plugin === plugin && m.addonId === addonId &&
       m.profile === profile && m.snapshot === id && Array.isArray(m.files) &&
       ['auto','manual','pre-restore'].includes(m.kind) && typeof m.pluginVersion === 'string' &&
       typeof m.createdAt === 'string' && new Date(m.createdAt).toISOString() === m.createdAt)
     ensure(m.files.length === 1 && m.files[0].path === 'journal.json')
-    ensure(m.createdAt.slice(0, 19).replace(/[-:]/g, '') === id.slice(0, 15))
+    if (m.schema === 1) {
+      ensure(m.createdAt.slice(0, 19).replace(/[-:]/g, '') === id.slice(0, 15))
+    } else {
+      const offset = m.utcOffset
+      ensure(typeof offset === 'number' && Number.isInteger(offset) && Math.abs(offset) <= 840)
+      ensure(id.replace(/_[a-f0-9]{16}$/, '') === localName(m.createdAt, offset, m.kind))
+      ensure(m.files.every(f => f.path.toLowerCase() !== 'manifest.json'))
+    }
     relatives(m.files.map(f => f.path))
     let total = 0
     for (const f of m.files) {
@@ -90,7 +104,7 @@ export function createBackup(options: BackupOptions) {
     await inventory(dir, m);
     const data: Record<string, string> = {};
     for (const f of m.files) {
-      const file = child(dir, f.path)
+      const file = child(dir, f.path, m.schema)
       await inspectTree(path.parent(file))
       ensure((await direct(file, 'regular')).size === f.bytes)
       const text = await io.readUTF8(file)
@@ -102,9 +116,9 @@ export function createBackup(options: BackupOptions) {
     return { data, m }
   }
   async function read(root: string, id: string) {
-    ensure(validId.test(id))
+    ensure(typeof id === 'string' && (legacyId.test(id) || flatId.test(id)))
     const { snapshots, profile } = await folders(root)
-    return (await inspect(join(snapshots, id), profile, id)).data
+    return (await inspect(locate(snapshots, profile, id), profile, id)).data
   }
 
   // Restoration and retention must agree on exactly which entries belong here.
@@ -112,7 +126,7 @@ export function createBackup(options: BackupOptions) {
     const dirs = new Set([dir])
     const files = [join(dir, 'manifest.json')]
     for (const f of m.files) {
-      const name = child(dir, f.path)
+      const name = child(dir, f.path, m.schema)
       files.push(name)
       let d = path.parent(name)
       while (d !== dir) {
@@ -142,7 +156,7 @@ export function createBackup(options: BackupOptions) {
   }
   async function rotate(snapshots: string, profile: string, keep: number) {
     const valid: { dir: string; m: Manifest }[] = [];
-    const existing = await ids(snapshots);
+    const existing = await ids(snapshots, flatId);
     if (existing.length <= keep) return;
     for (const id of existing) {
       const dir = join(snapshots, id);
@@ -168,6 +182,7 @@ export function createBackup(options: BackupOptions) {
     ensure(Number.isInteger(keep) && keep >= 1 && keep <= 1000)
     const names = Object.keys(files).sort()
     ensure(names.length === 1 && names[0] === 'journal.json')
+    ensure(names.every(name => name.toLowerCase() !== "manifest.json"))
     relatives(names)
     const signatures: Entry[] = []
     let total = 0
@@ -185,8 +200,8 @@ export function createBackup(options: BackupOptions) {
     await inspectTree(snapshots)
     if (kind === "auto") {
       let newest: Manifest | undefined;
-      for (const id of await ids(snapshots)) {
-        if (newest && newest.snapshot.slice(0, 15) !== id.slice(0, 15)) break;
+      for (const id of await ids(snapshots, flatId)) {
+
         const m = await metadata(join(snapshots, id), profile, id).catch(() => undefined);
         if (m && m.kind !== "pre-restore" && (!newest || newest.createdAt < m.createdAt)) newest = m;
       }
@@ -197,16 +212,18 @@ export function createBackup(options: BackupOptions) {
       }
     }
     const createdAt = new Date().toISOString()
-    const id = createdAt.slice(0, 19).replace(/[-:]/g, '') + 'Z-' + locations.nonce()
-    const dir = join(snapshots, '.pending-' + id)
+    const utcOffset = -new Date(createdAt).getTimezoneOffset()
+    const label = localName(createdAt, utcOffset, kind)
+    const id = await io.exists(join(snapshots, label)) ? label + '_' + locations.nonce() : label
+    const dir = join(snapshots, '.pending-' + locations.nonce())
     const dest = join(snapshots, id)
     const manifest: Manifest = {
-      format, schema: 1, plugin, addonId, pluginVersion: version, profile,
+      format, schema: 2, utcOffset, plugin, addonId, pluginVersion: version, profile,
       snapshot: id, createdAt, kind, files: signatures
     }
     await io.makeDirectory(dir, { ignoreExisting: false, permissions: 0o700 })
     for (const name of names) {
-      const file = child(dir, name)
+      const file = child(dir, name, 2)
       await io.makeDirectory(path.parent(file), { createAncestors: true, ignoreExisting: true, permissions: 0o700 })
       await io.writeUTF8(file, files[name], { mode: 'create', flush: true })
     }
