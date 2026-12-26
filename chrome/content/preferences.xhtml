@@ -13,7 +13,7 @@
     <html:div class="jf-pref-title-row">
       <html:img class="jf-pref-brand-icon" src="chrome://journalflow/content/icons/icon.svg" width="20" height="20" alt=""/>
       <html:h1 data-l10n-id="journalflow-pref-brand-title"></html:h1>
-      <html:span class="jf-pref-version">v17.0.0</html:span>
+      <html:span class="jf-pref-version">v17.1.1</html:span>
     </html:div>
     <html:p class="jf-pref-slogan" data-l10n-id="journalflow-pref-brand-slogan"></html:p>
     <html:p id="jf-pref-status" class="jf-pref-status" role="status" aria-live="polite" data-l10n-id="journalflow-pref-status-loading"></html:p>
@@ -58,6 +58,57 @@
     </html:div>
   </html:details>
 
+  <html:details id="jf-group-archive" class="jf-pref-card">
+    <html:summary class="jf-card-header">
+      <html:span class="jf-card-title" data-l10n-id="journalflow-archive-data"></html:span>
+    </html:summary>
+    <html:div class="flow-storage" id="jf-arc-archive" data-flow-storage="JournalFlow">
+        <html:p class="flow-desc" data-l10n-id="journalflow-archive-data-help"></html:p>
+        <html:div class="flow-block flow-location">
+          <html:label id="jf-arc-destination-label" for="jf-arc-destination" data-l10n-id="journalflow-archive-location"></html:label>
+          <html:p id="jf-arc-destination" aria-labelledby="jf-arc-destination-label" dir="auto"></html:p>
+          <html:div class="flow-row">
+            <html:button type="button" id="jf-arc-choose" data-l10n-id="journalflow-archive-choose"></html:button>
+            <html:button type="button" id="jf-arc-default" data-l10n-id="journalflow-archive-default"></html:button>
+            <html:button type="button" id="jf-arc-reveal" data-l10n-id="journalflow-archive-reveal"></html:button>
+          </html:div>
+          <html:p class="flow-desc" data-l10n-id="journalflow-archive-flow-safety"></html:p>
+        </html:div>
+        <html:div class="flow-block flow-schedule">
+          <html:label class="flow-check"><html:input type="checkbox" id="jf-arc-auto"/><html:span data-l10n-id="journalflow-archive-auto"></html:span></html:label>
+          <html:div class="flow-limits">
+            <html:div class="flow-field">
+              <html:label id="jf-arc-hours-label" for="jf-arc-hours" data-l10n-id="journalflow-archive-period"></html:label>
+              <html:input id="jf-arc-hours" aria-labelledby="jf-arc-hours-label" type="number" step="1" min="1" max="168"/>
+            </html:div>
+            <html:div class="flow-field">
+              <html:label id="jf-arc-keep-label" for="jf-arc-keep" data-l10n-id="journalflow-archive-keep"></html:label>
+              <html:input id="jf-arc-keep" aria-labelledby="jf-arc-keep-label" type="number" step="1" min="2" max="100"/>
+            </html:div>
+          </html:div>
+          <html:p class="flow-desc" data-l10n-id="journalflow-archive-flow-policy"></html:p>
+
+        </html:div>
+        <html:div class="flow-block flow-history">
+          <html:div class="flow-heading">
+            <html:label id="jf-arc-history-label" for="jf-arc-history" data-l10n-id="journalflow-archive-history"></html:label>
+            <html:button type="button" id="jf-arc-backup" data-flow-primary="true" data-l10n-id="journalflow-archive-backup" disabled="disabled"></html:button>
+          </html:div>
+          <html:div class="flow-list">
+            <html:select id="jf-arc-history" aria-labelledby="jf-arc-history-label"></html:select>
+            <html:button type="button" id="jf-arc-refresh" data-l10n-id="journalflow-archive-refresh"></html:button>
+          </html:div>
+          <html:div class="flow-row">
+            <html:button type="button" id="jf-arc-verify" disabled="disabled" data-l10n-id="journalflow-archive-verify"></html:button>
+            <html:button type="button" id="jf-arc-apply" disabled="disabled" data-l10n-id="journalflow-archive-apply"></html:button>
+          </html:div>
+          <html:p class="flow-desc" data-l10n-id="journalflow-archive-flow-recovery"></html:p>
+
+          <html:p id="jf-arc-archive-status" data-flow-status="true" role="status" aria-live="polite"></html:p>
+        </html:div>
+    </html:div>
+  </html:details>
+
   <!-- Card 4: Cache & Data Maintenance -->
   <html:details id="jf-group-maintenance" class="jf-pref-card">
     <html:summary class="jf-card-header">
@@ -85,7 +136,7 @@
     <html:dl class="jf-release-dl">
       <html:div class="jf-release-row">
         <html:dt data-l10n-id="journalflow-pref-version-label"></html:dt>
-        <html:dd>v17.0.0</html:dd>
+        <html:dd>v17.1.1</html:dd>
       </html:div>
       <html:div class="jf-release-row">
         <html:dt data-l10n-id="journalflow-pref-compat-label"></html:dt>
@@ -102,11 +153,11 @@
       <html:div class="jf-release-row">
         <html:dt data-l10n-id="journalflow-pref-package-label"></html:dt>
         <html:dd>
-          <html:a href="https://github.com/groele/Zotero-JournalFlow/releases/download/v17.0.0/zotero-journalflow-17.0.0.xpi"
+          <html:a href="https://github.com/groele/Zotero-JournalFlow/releases/download/v17.1.1/zotero-journalflow-17.1.1.xpi"
                   target="_blank"
                   rel="noopener noreferrer"
                   data-l10n-id="journalflow-pref-package-download-link"
-                  data-l10n-args='{"version": "17.0.0"}'></html:a>
+                  data-l10n-args='{"version": "17.1.1"}'></html:a>
         </html:dd>
       </html:div>
       <html:div class="jf-release-row">

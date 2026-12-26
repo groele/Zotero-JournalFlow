@@ -139,13 +139,29 @@ export function buildCardActions(
   const actions = doc.createElement('div');
   actions.className = 'card-actions';
 
-  const markRead = (value: boolean) => {
-    article._read = value;
-    refs.card.classList.toggle('is-read', value);
-    readBtn.textContent = S(value ? 'read' : 'mark-read');
-    void ctx.JournalFlow.setArticleRead?.(article, value)?.catch?.(() => {});
-    updateFeedToolbar(doc, ctx, state);
+  const markRead = async (value: boolean) => {
+    if (readBtn.disabled) return;
+    readBtn.disabled = true;
+    try {
+      await ctx.JournalFlow.setArticleRead(article, value);
+      article._read = value;
+      refs.card.classList.toggle('is-read', value);
+      readBtn.textContent = S(value ? 'read' : 'mark-read');
+      updateFeedToolbar(doc, ctx, state);
+      if (state.filterMode === 'unread' && value) {
+        advanceFocusBeforeRemoval(doc, state, articleSelectionKey(article));
+        refs.rerender();
+      }
+    } catch {
+      showNotice(doc, state, S('state-write-failed'), 'error');
+    } finally {
+      readBtn.disabled = false;
+    }
   };
+  refs.titleEl.addEventListener('click', () => {
+    void markRead(true);
+    ctx.JournalFlow.openURL(article.url);
+  });
 
   const addBtn = doc.createElement('button');
   addBtn.type = 'button';
@@ -254,16 +270,21 @@ export function buildCardActions(
   starBtn.className = article._starred ? 'star-btn starred' : 'star-btn';
   starBtn.textContent = S(article._starred ? 'starred' : 'star');
   starBtn.addEventListener('click', async () => {
-    const next = typeof ctx.JournalFlow.toggleArticleStarred === 'function'
-      ? await ctx.JournalFlow.toggleArticleStarred(article)
-      : !article._starred;
-    article._starred = next;
-    starBtn.classList.toggle('starred', next);
-    starBtn.textContent = S(next ? 'starred' : 'star');
-    updateFeedToolbar(doc, ctx, state);
-    if (state.filterMode === 'starred' && !next) {
-      advanceFocusBeforeRemoval(doc, state, articleSelectionKey(article));
-      refs.rerender();
+    starBtn.disabled = true;
+    try {
+      const next = await ctx.JournalFlow.toggleArticleStarred(article);
+      article._starred = next;
+      starBtn.classList.toggle('starred', next);
+      starBtn.textContent = S(next ? 'starred' : 'star');
+      updateFeedToolbar(doc, ctx, state);
+      if (state.filterMode === 'starred' && !next) {
+        advanceFocusBeforeRemoval(doc, state, articleSelectionKey(article));
+        refs.rerender();
+      }
+    } catch {
+      showNotice(doc, state, S('state-write-failed'), 'error');
+    } finally {
+      starBtn.disabled = false;
     }
   });
   actions.appendChild(starBtn);
@@ -272,14 +293,7 @@ export function buildCardActions(
   readBtn.type = 'button';
   readBtn.dataset.action = 'read';
   readBtn.textContent = S(article._read ? 'read' : 'mark-read');
-  readBtn.addEventListener('click', () => {
-    const next = !article._read;
-    markRead(next);
-    if (state.filterMode === 'unread' && next) {
-      advanceFocusBeforeRemoval(doc, state, articleSelectionKey(article));
-      refs.rerender();
-    }
-  });
+  readBtn.addEventListener('click', () => void markRead(!article._read));
   actions.appendChild(readBtn);
 
   refs.body.appendChild(actions);

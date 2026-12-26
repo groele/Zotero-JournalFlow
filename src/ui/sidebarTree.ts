@@ -1,6 +1,6 @@
 import { groupJournalsByPublisher } from '../services/publisherNormalize';
 import type { JournalFeedStatus, JournalSubscription } from '../types';
-import { type FeedHostContext, type FeedScopeState, getString, setScope } from './feedState';
+import { type FeedHostContext, type FeedScopeState, getString, showNotice, setScope } from './feedState';
 import { createSidebarSvg, saveCollapsedPublishers } from './sidebarIcons';
 
 export function publisherDisplayName(ctx: FeedHostContext, canonical: string): string {
@@ -287,7 +287,8 @@ export function renderJournalListTree(
       remove.setAttribute('aria-label', journal.title);
       remove.addEventListener('click', (event) => {
         event.stopPropagation();
-        state.journals = ctx.JournalFlow.unfollowJournal(journal.issn);
+        try { state.journals = ctx.JournalFlow.unfollowJournal(journal.issn); }
+        catch { showNotice(doc, state as FeedScopeState & { noticeTimer: number | null }, getString(ctx, 'subscription-write-failed')); return; }
         if (state.journalStatus) delete state.journalStatus[journal.issn];
         if (scope.type === 'issn' && scope.id === journal.issn) {
           setScope(state, { type: 'all', id: null });

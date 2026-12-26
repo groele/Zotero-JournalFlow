@@ -156,7 +156,8 @@ export function renderSidebarPresetsAndIO(
           const target = (event.target as Element | null)?.closest?.('button.preset-btn') as HTMLButtonElement | null;
           const presetId = target?.dataset.presetId as PresetPackId | undefined;
           if (!presetId || typeof ctx.JournalFlow.applyJournalPreset !== 'function') return;
-          state.journals = ctx.JournalFlow.applyJournalPreset(presetId);
+          try { state.journals = ctx.JournalFlow.applyJournalPreset(presetId); }
+        catch { showNotice(doc, state, getString(ctx, 'subscription-write-failed')); return; }
           renderSidebar(doc, ctx, state, onChanged, onRetryJournal);
           onChanged();
         },

@@ -1,8 +1,14 @@
-# Zotero JournalFlow `v17.0.0`
+# Zotero JournalFlow `v17.1.1`
 
 **Zotero JournalFlow** is a modern Zotero 10–12 (`Gecko 140+ / 153+`) extension for tracking academic journals directly inside Zotero, refactored in strict TypeScript from [Lyz-623/JournalLens (`v0.3.9`)](https://github.com/Lyz-623/JournalLens) to follow the [Zotero Flow](https://github.com/groele) architecture, UI design language, and engineering quality standards.
 
 ---
+
+## Storage and backup
+
+In **Settings → Zotero JournalFlow → Data storage and backup**, choose a backup root, back up immediately or set the schedule. Windows defaults to `D:\Zotero Flow\JournalFlow`. The default check interval is 24 hours. Only changes produce automatic snapshots, with the most recent 11 retained. Manual and safety copies are separate. Backups are local, unencrypted JSON. Restrict folder access.
+
+The schema includes subscriptions, read markers and stars. It excludes translations, credentials, articles and the Zotero library. Read and starred records are no longer evicted at 1,500. Previously evicted records require an older copy to recover. Verify the chosen snapshot before adding missing entries. The current profile and data directory must match. Existing subscriptions and marks stay intact. Reopen the workbench after recovery. Ordinary edits fail closed for damaged data. An explicit recovery saves the damaged original separately. Unknown newer state formats are not downgraded.
 
 ## What's New in `v5.0.0`
 
@@ -44,7 +50,7 @@
 | Specification | Detail |
 |---|---|
 | **Addon ID** | `journalflow@groele.org` |
-| **Version** | `v17.0.0` |
+| **Version** | `v17.1.1` |
 | **Supported Zotero** | Zotero `10.0` – `12.*` (`Gecko 140+ / 153+`) |
 | **Build Stack** | Strict TypeScript (`ES2023`, `noEmit`) + `esbuild` (`firefox140` IIFE bundles) |
 | **Codebase Hygiene** | 100% TypeScript in `src/`, every module `<= 360` lines, Fluent `en-US` / `zh-CN` symmetry |
@@ -57,7 +63,7 @@
 ```bash
 npm install
 npm run test      # typecheck + architecture guard + esbuild bundle + unit tests + XPI self-test
-npm run package   # builds deterministic dist/zotero-journalflow-17.0.0.xpi and syncs update.json SHA-512
+npm run package   # builds deterministic dist/zotero-journalflow-17.1.1.xpi and syncs update.json SHA-512
 ```
 
 ---

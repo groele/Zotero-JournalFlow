@@ -225,15 +225,20 @@ export function initFeedToolbar(
           articleMatchesSearch(a, state.articleQuery)
       );
       if (!targets.length) return;
-      for (const a of targets) {
-        a._read = true;
-      }
-      if (typeof ctx.JournalFlow.setArticlesRead === 'function') {
-        await Promise.resolve(ctx.JournalFlow.setArticlesRead(targets, true)).catch(() => {});
-      } else {
-        await Promise.all(
-          targets.map((a) => Promise.resolve(ctx.JournalFlow.setArticleRead?.(a, true)).catch(() => {}))
-        );
+      try {
+        if (typeof ctx.JournalFlow.setArticlesRead === 'function') {
+          await ctx.JournalFlow.setArticlesRead(targets, true);
+          for (const a of targets) a._read = true;
+        } else {
+          for (const a of targets) {
+            await ctx.JournalFlow.setArticleRead(a, true);
+            a._read = true;
+          }
+        }
+      } catch {
+        rerender();
+        showNotice(doc, state, S('state-write-failed'), 'error');
+        return;
       }
       rerender();
       const tpl = S('marked-scope-read');

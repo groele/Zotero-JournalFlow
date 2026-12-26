@@ -197,6 +197,9 @@ function initWorkbench(): void {
   state.journals = ctx.JournalFlow.getJournals();
   applyLaunchState(doc, state, ctx.initialState);
   applyStaticLabels(doc, ctx, state);
+  if (ctx.JournalFlow.subscriptionsReadable?.() === false) {
+    showNotice(doc, state, ctx.JournalFlow.getString('subscription-write-failed'), 'error');
+  }
 
   const syncSidebarAndRefreshState = () => {
     const refreshBtn = doc.getElementById('refresh-btn');

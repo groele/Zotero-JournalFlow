@@ -1,3 +1,4 @@
+import { bindBackup } from './preferences/backup';
 /**
  * Zotero JournalFlow - Preferences Controller (TypeScript Source)
  * Single Source of Truth for chrome/content/preferences.xhtml
@@ -45,6 +46,7 @@ export function initPreferencesPane(win: any): void {
     renderGroup(doc, 'jf-pref-feed', FIELDS.feed, signal, zot);
     renderGroup(doc, 'jf-pref-media', FIELDS.media, signal, zot);
     bindActions(doc, win, signal, zot);
+    bindBackup(doc, win, signal, zot);
     updateDependencies(doc, zot);
     registerPreferenceObserver(doc, win, signal, zot);
     setStatusL10n(statusEl, 'journalflow-pref-status-loaded', 'Settings ready; changes are saved automatically.');

@@ -64,12 +64,6 @@ function buildCard(
 
   const titleEl = doc.createElement('h3');
   titleEl.className = 'card-title';
-  titleEl.addEventListener('click', () => {
-    article._read = true;
-    card.classList.add('is-read');
-    void ctx.JournalFlow.setArticleRead?.(article, true)?.catch?.(() => {});
-    ctx.JournalFlow.openURL(article.url);
-  });
   headerRow.appendChild(titleEl);
   body.appendChild(headerRow);
 

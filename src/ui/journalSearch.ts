@@ -1,5 +1,5 @@
 import type { JournalSubscription } from '../types';
-import { type FeedHostContext, type FeedUIState, getString, setScope } from './feedState';
+import { type FeedHostContext, type FeedUIState, getString, showNotice, setScope } from './feedState';
 import { renderJournalListTree } from './sidebarTree';
 
 export function hideSearchResults(doc: Document): void {
@@ -122,7 +122,8 @@ async function runJournalSearch(
     item.appendChild(publisher);
 
     item.addEventListener('click', () => {
-      state.journals = ctx.JournalFlow.followJournal(journal);
+      try { state.journals = ctx.JournalFlow.followJournal(journal); }
+        catch { showNotice(doc, state, getString(ctx, 'subscription-write-failed')); return; }
       if (input) input.value = '';
       hideSearchResults(doc);
       setScope(state, { type: 'issn', id: journal.issn });

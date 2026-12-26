@@ -138,6 +138,7 @@ export interface JournalFlowPreferencesService {
 }
 
 export interface JournalFlowSubscriptionService {
+  subscriptionsReadable?(): boolean;
   getJournals(): JournalSubscription[];
   saveJournals(journals: JournalSubscription[]): void;
   followJournal(journal: JournalSubscription): JournalSubscription[];

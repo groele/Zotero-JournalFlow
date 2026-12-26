@@ -1,8 +1,14 @@
-# Zotero JournalFlow `v17.0.0`
+# Zotero JournalFlow `v17.1.1`
 
 **Zotero JournalFlow** 是一款专为 **Zotero 10–12**（`Gecko 140+ / 153+`）打造的现代化学术期刊订阅与文献发现插件，基于开源项目 [Lyz-623/JournalLens (`v0.3.9`)](https://github.com/Lyz-623/JournalLens) 按照 **Zotero Flow** 套件工程架构、视觉规范与质量标准全面重构。
 
 ---
+
+## 数据存储与备份
+
+在 **设置 → Zotero JournalFlow → 数据存储与备份** 中选择根目录，立即备份或调整自动计划。Windows 默认写入 `D:\Zotero Flow\JournalFlow`，首次无 D 盘时回退到本地用户目录。默认每 24 小时检查一次，仅内容变化时创建自动快照，保留最近 11 份。手动和恢复前副本另行保留。备份为本地明文 JSON，请限制文件夹访问权限。
+
+备份包含订阅、星标和已读记录，不包含翻译缓存、服务密钥、文章正文或 Zotero 文库。星标和已读记录不再按 1,500 条截断。旧版本已淘汰的记录需从尚存的副本找回。在同一配置和数据目录下，先校验所选备份，再补回缺失记录，现有订阅与标记保留。恢复后请重新打开工作台。遇到损坏状态文件时普通修改会被阻止，明确恢复时将损坏原件另存。不会降级覆盖未知新版格式。
 
 ## `v5.0.0` 全新清新 SVG 图标视觉升级
 
@@ -44,7 +50,7 @@
 | 项目 | 规范说明 |
 |---|---|
 | **插件 ID** | `journalflow@groele.org` |
-| **当前版本** | `v17.0.0` |
+| **当前版本** | `v17.1.1` |
 | **宿主兼容** | Zotero `10.0` – `12.*`（`Gecko 140+ / 153+`） |
 | **构建体系** | TypeScript (`ES2023`, `strict`) + `esbuild` (`firefox140` IIFE，禁混淆保留可读堆栈) |
 | **代码规范** | `src/` 全量 TypeScript、单文件严格 `<= 360` 行、Fluent `en-US` / `zh-CN` 键值严格对称 |
@@ -57,7 +63,7 @@
 ```bash
 npm install
 npm run test      # 静态类型检查 + 架构守卫 + esbuild 打包 + 单元测试 + XPI 确定性自检
-npm run package   # 输出 dist/zotero-journalflow-17.0.0.xpi 并自动回写 update.json SHA-512 校验
+npm run package   # 输出 dist/zotero-journalflow-17.1.1.xpi 并自动回写 update.json SHA-512 校验
 ```
 
 ---

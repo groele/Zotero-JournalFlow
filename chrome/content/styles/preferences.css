@@ -158,6 +158,7 @@
 }
 
 .jf-pref-card[open] > .jf-card-header {
+  margin-bottom: 0;
   border-bottom: 1px solid var(--flow-pref-divider);
 }
 
@@ -431,3 +432,132 @@ input[type="password"].jf-control {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Independent storage settings · 16px content gutter / 24px child indent */
+#journalflow-preferences-pane #jf-arc-archive {
+  --flow-accent: light-dark(#215dc8, #94baff);
+  --flow-line: color-mix(in srgb, currentColor 17%, transparent);
+  --flow-quiet: color-mix(in srgb, currentColor 73%, transparent);
+  --flow-tint: color-mix(in srgb, var(--flow-accent) 7%, transparent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding-block: 4px 6px;
+  font: 14px/1.5 system-ui, "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+}
+#journalflow-preferences-pane #jf-arc-archive :is(.flow-block, .flow-single) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding-block: 14px;
+  min-width: 0;
+}
+#journalflow-preferences-pane #jf-arc-archive .flow-block + .flow-block { border-block-start: 1px solid var(--flow-line); }
+#journalflow-preferences-pane #jf-arc-archive .flow-block:last-child { padding-block-end: 2px; }
+#journalflow-preferences-pane #jf-arc-archive :is(.flow-row, .flow-limits, .flow-field, .flow-heading, .flow-check, .flow-list) {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+#journalflow-preferences-pane #jf-arc-archive .flow-heading { justify-content: space-between; }
+#journalflow-preferences-pane #jf-arc-archive :is(.flow-heading, .flow-location) > label {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  margin: 0;
+}
+#journalflow-preferences-pane #jf-arc-archive :is(.flow-desc, [data-flow-status], .flow-small) {
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--flow-quiet);
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 0;
+}
+#journalflow-preferences-pane #jf-arc-archive .flow-schedule > :is(.flow-check, checkbox) {
+  padding: 0;
+  margin: 0;
+  font: inherit;
+}
+#journalflow-preferences-pane #jf-arc-archive .flow-schedule > :first-child { font-weight: 600; }
+#journalflow-preferences-pane #jf-arc-archive .flow-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--flow-accent);
+}
+#journalflow-preferences-pane #jf-arc-archive .flow-schedule > :is(.flow-limits, .flow-desc) {
+  margin-inline-start: 24px;
+  column-gap: 22px;
+}
+#journalflow-preferences-pane #jf-arc-archive .flow-field > label { font: inherit; margin: 0; color: inherit; }
+#journalflow-preferences-pane #jf-arc-archive :is(input:not([type="checkbox"]), select, .flow-location > p:not(.flow-desc), .flow-location > div[aria-labelledby]) {
+  box-sizing: border-box;
+  min-height: 33px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 9px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--flow-line);
+  border-radius: 6px;
+  background-color: color-mix(in srgb, Canvas 80%, transparent);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+#journalflow-preferences-pane #jf-arc-archive .flow-location > :is(input, [aria-labelledby]) {
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  cursor: text;
+  user-select: text;
+}
+#journalflow-preferences-pane #jf-arc-archive .flow-location > input::placeholder { color: inherit; opacity: 1; }
+#journalflow-preferences-pane #jf-arc-archive .flow-field input[type="number"] { width: 74px; }
+#journalflow-preferences-pane #jf-arc-archive .flow-list select {
+  background-image: none; flex: 1 1 190px; width: 0; appearance: auto; }
+#journalflow-preferences-pane #jf-arc-archive .flow-single { padding-block: 4px; gap: 7px; }
+#journalflow-preferences-pane #jf-arc-archive .flow-single button { justify-self: start; }
+#journalflow-preferences-pane #jf-arc-archive button {
+  box-sizing: border-box;
+  appearance: none;
+  border: 1px solid var(--flow-line);
+  border-radius: 6px;
+  color: inherit;
+  background: color-mix(in srgb, Canvas 72%, transparent);
+  font: inherit;
+  padding: 4px 12px;
+  min-height: 32px;
+  max-width: 100%;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+#journalflow-preferences-pane #jf-arc-archive button:not([disabled]):hover { border-color: var(--flow-accent); background: var(--flow-tint); }
+#journalflow-preferences-pane #jf-arc-archive button[data-flow-primary] { background: #225ec7; border-color: #225ec7; color: white; font-weight: 600; }
+#journalflow-preferences-pane #jf-arc-archive button[data-flow-primary]:not([disabled]):hover { background: #174ba6; border-color: #174ba6; }
+#journalflow-preferences-pane #jf-arc-archive :is(button, input, select, checkbox):focus-visible { outline: 2px solid var(--flow-accent); outline-offset: 2px; }
+#journalflow-preferences-pane #jf-arc-archive :is(button, input, select, checkbox)[disabled] { opacity: .58; cursor: default; }
+#journalflow-preferences-pane #jf-arc-archive [data-flow-status] {
+  background: var(--flow-tint);
+  border-inline-start: 3px solid var(--flow-accent);
+  border-radius: 4px;
+  padding: 8px 11px;
+  color: inherit;
+}
+#journalflow-preferences-pane #jf-arc-archive [data-flow-status]:empty { display: none; }
+#journalflow-preferences-pane #jf-arc-archive [data-flow-status]:is([data-error], [data-level="error"], [data-tone="error"], [data-l10n-id$="-failed"], [data-l10n-id$="-unavailable"]) {
+  border-color: light-dark(#be392e, #f89688);
+  background: color-mix(in srgb, #d34532 9%, transparent);
+}
+#journalflow-preferences-pane #jf-arc-archive [hidden] { display: none; }
+@media (forced-colors: active) {
+  #journalflow-preferences-pane #jf-arc-archive :is(button, input, select, [data-flow-status]) { border: 1px solid ButtonText; }
+}
+
+#journalflow-preferences-pane #jf-arc-archive { padding-top: 14px; }

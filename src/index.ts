@@ -1,3 +1,4 @@
+import { JournalBackup, subscriptions } from './backup/service';
 import { ADDON_ID, ADDON_VERSION, CACHE_SCHEMA, DEFAULT_JOURNALS_JSON, LEGACY_PREF_BRANCH, PREF_BRANCH, PREF_DEFAULTS, UI_STRINGS } from './config';
 import { FeedCoordinator } from './host/feedCoordinator';
 import { applyPresetPack, backfillSubscriptions, exportSubscriptionsWithPicker, importSubscriptionsWithPicker, mergeSubscriptions, parseSubscriptionsImport } from './host/subscriptions';
@@ -25,6 +26,7 @@ export class JournalFlowHost implements JournalFlowService {
 
   private cache = new DailyFeedCacheStore();
   private readingState = new ReadingStateStore();
+  readonly backup = new JournalBackup(this, this.readingState);
   private windows = new WindowHostManager(this, () => this.rootURI || '');
   private feedCoordinator = new FeedCoordinator(
     this.cache,
@@ -47,7 +49,8 @@ export class JournalFlowHost implements JournalFlowService {
       this.setPref('cacheSchema', CACHE_SCHEMA);
     }
 
-    void this.readingState.ensureLoaded().catch(() => {});
+    void this.readingState.ensureLoaded().catch(() => Zotero.logError?.('JournalFlow reading state unavailable'));
+    this.backup.start();
     void this.backfillSubscriptionsMetadata().catch(() => {});
 
     for (const win of Zotero?.getMainWindows?.() || []) {
@@ -63,15 +66,18 @@ export class JournalFlowHost implements JournalFlowService {
     this.disposed = true;
     this.initialized = false;
     this.windows.closeAllWorkbenches();
+    await this.backup.shutdown();
     await Promise.all([this.cache.flush(), this.readingState.flush()]);
   }
 
   onMainWindowLoad(win: any): void {
     if (this.disposed) return;
     this.windows.addToWindow(win);
+    this.backup.start();
   }
 
   onMainWindowUnload(win: any): void {
+    this.backup.detach(win);
     this.windows.removeFromWindow(win);
   }
 
@@ -91,8 +97,9 @@ export class JournalFlowHost implements JournalFlowService {
   }
 
   private async backfillSubscriptionsMetadata(): Promise<void> {
-    const next = await backfillSubscriptions(this.getJournals(), (issn) => getJournalByISSN(issn));
-    if (next && !this.disposed) this.saveJournals(next);
+    const before = this.getPref('journals');
+    const next = await backfillSubscriptions(subscriptions(before), (issn) => getJournalByISSN(issn));
+    if (next && !this.disposed && this.getPref('journals') === before) this.saveJournals(next);
   }
 
   getPref(key: string): unknown {
@@ -126,17 +133,21 @@ export class JournalFlowHost implements JournalFlowService {
     return UI_STRINGS[lang]?.[id] || UI_STRINGS.en[id] || id;
   }
 
+  subscriptionsReadable(): boolean {
+    try { subscriptions(this.getPref('journals')); return true; }
+    catch { return false; }
+  }
+
   getJournals(): JournalSubscription[] {
     try {
-      const parsed = JSON.parse(String(this.getPref('journals') || '[]'));
-      return Array.isArray(parsed) ? parsed : [];
+      return subscriptions(this.getPref('journals'));
     } catch {
       return [];
     }
   }
 
   saveJournals(journals: JournalSubscription[]): void {
-    this.setPref('journals', JSON.stringify(journals));
+    this.backup.updateJournals(journals);
   }
 
   followJournal(journal: JournalSubscription): JournalSubscription[] {
@@ -159,7 +170,7 @@ export class JournalFlowHost implements JournalFlowService {
   }
 
   exportSubscriptionsJSON(): string {
-    return JSON.stringify({ schema: 'journalflow-subscriptions-v1', journals: this.getJournals() }, null, 2);
+    return JSON.stringify({ schema: 'journalflow-subscriptions-v1', journals: subscriptions(this.getPref('journals')) }, null, 2);
   }
 
   exportSubscriptionsToFile() {
