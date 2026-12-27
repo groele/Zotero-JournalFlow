@@ -1,3 +1,6 @@
+import { matchingTranslation } from '../services/translationSource';
+import { ensureTranslation } from './translationRequests';
+export { ensureTranslation } from './translationRequests';
 import { articleMatchesFilterMode } from '../services/filtering';
 import type { JournalArticle } from '../types';
 import { type FeedHostContext, type FeedUIState, getString, showNotice } from './feedState';
@@ -5,13 +8,15 @@ import { type FeedHostContext, type FeedUIState, getString, showNotice } from '.
 export function articleMatchesSearch(article: JournalArticle, query: string): boolean {
   if (!query) return true;
   const q = query.toLowerCase();
+  const zh = matchingTranslation(article, article._tx?.zh);
+  const en = matchingTranslation(article, article._tx?.en);
   const haystack = [
     article.title,
     article.abstract,
-    article._tx?.zh?.title,
-    article._tx?.zh?.abstract,
-    article._tx?.en?.title,
-    article._tx?.en?.abstract,
+    zh?.title,
+    zh?.abstract,
+    en?.title,
+    en?.abstract,
   ]
     .filter(Boolean)
     .join('\n')
@@ -118,13 +123,15 @@ export function updateArticleText(
   btn: HTMLButtonElement
 ): void {
   const target = article._translationTarget;
-  const translated = article._showTranslated && target ? article._tx?.[target] : undefined;
+  const match = article._showTranslated && target ? matchingTranslation(article, article._tx?.[target]) : undefined;
+  const translated = match?.title && (!article.abstract || match.abstract) ? match : undefined;
+  if (article._showTranslated && !translated) article._showTranslated = false;
   setHighlightedText(doc, titleEl, translated ? translated.title : article.title, state.articleQuery);
   if (absEl) {
     setHighlightedText(
       doc,
       absEl,
-      translated ? translated.abstract : article.abstract,
+      translated?.abstract || article.abstract,
       state.articleQuery
     );
   }
@@ -136,29 +143,6 @@ export function updateArticleText(
     btn.textContent = getString(ctx, nextTarget === 'zh' ? 'translate-to-zh' : 'translate-to-en');
   }
   btn.disabled = state.bulkTranslationRunning;
-}
-
-export async function ensureTranslation(
-  ctx: FeedHostContext,
-  article: JournalArticle
-): Promise<void> {
-  const target = ctx.JournalFlow.getTranslationTarget(article.title);
-  if (!article._tx) article._tx = {};
-  if (!article._tx[target]) {
-    const cached = ctx.JournalFlow.getCachedTranslation?.(article, target);
-    if (cached) {
-      article._tx[target] = cached;
-    } else {
-      const [tt, ta] = await Promise.all([
-        ctx.JournalFlow.translateText(article.title, target),
-        article.abstract ? ctx.JournalFlow.translateText(article.abstract, target) : Promise.resolve(''),
-      ]);
-      const tx = { title: tt, abstract: ta };
-      article._tx[target] = tx;
-      void ctx.JournalFlow.cacheTranslation?.(article, target, tx)?.catch?.(() => {});
-    }
-  }
-  article._translationTarget = target;
 }
 
 export async function toggleTranslate(
@@ -176,17 +160,20 @@ export async function toggleTranslate(
     updateBulkTranslateButton(doc, ctx, state);
     return;
   }
+  const generation = state.loadGeneration;
+  const active = () => state.loadGeneration === generation;
   btn.disabled = true;
   btn.textContent = getString(ctx, 'translating');
   try {
-    await ensureTranslation(ctx, article);
-    article._showTranslated = true;
+    const translated = await ensureTranslation(ctx, article, active);
+    if (!active()) return;
+    if (translated) article._showTranslated = true;
   } catch (e) {
+    if (!active()) return;
     ctx.Zotero?.debug?.(`[JournalFlow] translate failed: ${e}`);
     showNotice(doc, state, getString(ctx, 'translate-failed'), 'warn');
   }
   updateArticleText(doc, ctx, state, article, titleEl, absEl, btn);
-  btn.disabled = false;
   updateBulkTranslateButton(doc, ctx, state);
 }
 
@@ -225,10 +212,11 @@ export async function toggleTranslateAll(
     while (next < total && state.loadGeneration === startGen) {
       const article = articles[next++];
       try {
-        await ensureTranslation(ctx, article);
+        const translated = await ensureTranslation(ctx, article, () => state.loadGeneration === startGen);
         if (state.loadGeneration !== startGen) break;
-        article._showTranslated = true;
+        if (translated) article._showTranslated = true;
       } catch (e) {
+        if (state.loadGeneration !== startGen) break;
         failed++;
         ctx.Zotero?.debug?.(`[JournalFlow] bulk translate failed: ${e}`);
       }
@@ -248,8 +236,8 @@ export async function toggleTranslateAll(
   try {
     await Promise.all(Array.from({ length: concurrency }, () => worker()));
   } finally {
-    state.bulkTranslationRunning = false;
     if (state.loadGeneration === startGen) {
+      state.bulkTranslationRunning = false;
       rerender();
       if (failed) {
         showNotice(
@@ -259,8 +247,6 @@ export async function toggleTranslateAll(
           'warn'
         );
       }
-    } else {
-      updateBulkTranslateButton(doc, ctx, state);
     }
   }
 }

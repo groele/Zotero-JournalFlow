@@ -11,6 +11,7 @@ import {
   enrichSingleArticleAbstract,
 } from '../services/enrichment';
 import { dedupeArticles, filterArticleTypes, filterRecentDays } from '../services/filtering';
+import { matchingTranslation } from '../services/translationSource';
 import { ReadingStateStore, articleStateKey } from '../services/readingState';
 import type { JournalArticle, JournalSubscription } from '../types';
 
@@ -48,8 +49,14 @@ export class FeedCoordinator {
       article._read = this.readingState.isRead(key);
       article._starred = this.readingState.isStarred(key);
       const cachedTx = this.readingState.getTranslations(key);
-      if (cachedTx && Object.keys(cachedTx).length) {
-        article._tx = { ...(article._tx || {}), ...cachedTx };
+      if (article._tx || cachedTx) {
+        const valid: NonNullable<JournalArticle['_tx']> = {};
+        for (const lang of ['zh', 'en'] as const) {
+          const match = matchingTranslation(article, cachedTx?.[lang]) ||
+            matchingTranslation(article, article._tx?.[lang]);
+          if (match) valid[lang] = match;
+        }
+        article._tx = valid;
       }
     }
     return articles;

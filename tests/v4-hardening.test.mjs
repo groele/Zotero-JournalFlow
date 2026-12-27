@@ -44,7 +44,9 @@ test('ReadingStateStore.setReadMany coalesces disk writes and FeedCoordinator hy
 
   const store = new ReadingStateStore();
   await store.ensureLoaded();
-  await store.setTranslation('doi:10.1000/tx', 'zh', { title: '莫尔超晶格', abstract: '相关激子研究' });
+  const { translationSource } = loadTsModule('src/services/translationSource.ts');
+  const source = translationSource({title:'Moiré Superlattices',abstract:'Correlated excitons.'});
+  await store.setTranslation('doi:10.1000/tx', 'zh', { title: '莫尔超晶格', abstract: '相关激子研究', source });
   const writesBeforeBatch = mem.getWriteCount();
 
   await store.setReadMany(['doi:10.1000/tx', 'doi:10.1000/b', 'doi:10.1000/c'], true);
@@ -82,7 +84,7 @@ test('ReadingStateStore.setReadMany coalesces disk writes and FeedCoordinator hy
   assert.equal(articleStateKey(article.doi), 'doi:10.1000/tx');
   coord.stampReadingState([article]);
   assert.equal(article._read, true);
-  assert.deepEqual(toPlain(article._tx), { zh: { title: '莫尔超晶格', abstract: '相关激子研究' } });
+  assert.deepEqual(toPlain(article._tx), { zh: { title: '莫尔超晶格', abstract: '相关激子研究', source: toPlain(source) } });
 });
 
 test('zoteroImport.getExistingLibraryDOIs queries SQLite in batches with URL variants', async () => {

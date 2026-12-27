@@ -64,6 +64,7 @@ export interface ArticleFigure {
 export interface ArticleTranslation {
   title: string;
   abstract: string;
+  source?: { title: string; abstract: string };
 }
 
 export interface JournalArticle {
@@ -181,7 +182,7 @@ export interface JournalFlowTranslationService {
   getTranslationTarget(text: string): UILanguage;
   translateText(text: string, target: UILanguage): Promise<string>;
   getCachedTranslation(
-    article: Pick<JournalArticle, 'doi' | 'title'>,
+    article: Pick<JournalArticle, 'doi' | 'title' | 'abstract'>,
     lang: UILanguage
   ): ArticleTranslation | undefined;
   cacheTranslation(

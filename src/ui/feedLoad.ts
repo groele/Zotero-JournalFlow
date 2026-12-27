@@ -135,6 +135,7 @@ export async function loadFeed(
   if (!cards || !status) return;
 
   const gen = ++state.loadGeneration;
+  state.bulkTranslationRunning = false;
   state.visibleLimit = 40;
   clearNotice(doc, state);
 

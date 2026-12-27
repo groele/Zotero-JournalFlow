@@ -1,5 +1,6 @@
 import { JournalBackup, subscriptions } from './backup/service';
 import { ADDON_ID, ADDON_VERSION, CACHE_SCHEMA, DEFAULT_JOURNALS_JSON, LEGACY_PREF_BRANCH, PREF_BRANCH, PREF_DEFAULTS, UI_STRINGS } from './config';
+import { matchingTranslation } from './services/translationSource';
 import { FeedCoordinator } from './host/feedCoordinator';
 import { applyPresetPack, backfillSubscriptions, exportSubscriptionsWithPicker, importSubscriptionsWithPicker, mergeSubscriptions, parseSubscriptionsImport } from './host/subscriptions';
 import { WindowHostManager } from './host/windowManager';
@@ -309,10 +310,10 @@ export class JournalFlowHost implements JournalFlowService {
   }
 
   getCachedTranslation(
-    article: Pick<JournalArticle, 'doi' | 'title'>,
+    article: Pick<JournalArticle, 'doi' | 'title' | 'abstract'>,
     lang: UILanguage
   ): ArticleTranslation | undefined {
-    return this.readingState.getTranslation(articleStateKey(article.doi, article.title), lang);
+    return matchingTranslation(article, this.readingState.getTranslation(articleStateKey(article.doi, article.title), lang));
   }
 
   cacheTranslation(

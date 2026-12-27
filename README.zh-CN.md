@@ -1,14 +1,18 @@
-# Zotero JournalFlow `v17.1.4`
+# Zotero JournalFlow `v17.1.5`
 
 **Zotero JournalFlow** 是一款专为 **Zotero 10–12**（`Gecko 140+ / 153+`）打造的现代化学术期刊订阅与文献发现插件，基于开源项目 [Lyz-623/JournalLens (`v0.3.9`)](https://github.com/Lyz-623/JournalLens) 按照 **Zotero Flow** 套件工程架构、视觉规范与质量标准全面重构。
 
 ---
 
+## 论文翻译
+
+单篇和批量翻译同时处理同一卡片时共享请求。后续补齐摘要后，已有的标题译文可以复用，只需翻译新摘要。切换期刊后，旧请求的返回值不会覆盖新页面。论文修订后仅翻译变化的字段。缺少原文校验信息的旧译文会在下次手动翻译时更新，已读与星标保留。
+
 ## 批量入库
 
 先选论文和目标分类，再开始入库。全选会跳过已在个人文库中识别出的论文。每批沿用启动时的目标分类，失败的论文保持勾选，方便重试。关闭工作台后，正在入库的论文可以完成，后续论文停止处理。刷新时如果部分期刊暂时无法连接，列表会保留这些期刊上次的结果。
 
-[查看 17.1.4 更新说明](docs/releases/v17.1.4.md)
+[查看 17.1.5 更新说明](docs/releases/v17.1.5.md)
 
 ## 数据存储与备份
 
@@ -56,7 +60,7 @@
 | 项目 | 规范说明 |
 |---|---|
 | **插件 ID** | `journalflow@groele.org` |
-| **当前版本** | `v17.1.4` |
+| **当前版本** | `v17.1.5` |
 | **宿主兼容** | Zotero `10.0` – `12.*`（`Gecko 140+ / 153+`） |
 | **构建体系** | TypeScript (`ES2023`, `strict`) + `esbuild` (`firefox140` IIFE，禁混淆保留可读堆栈) |
 | **代码规范** | `src/` 全量 TypeScript、单文件严格 `<= 360` 行、Fluent `en-US` / `zh-CN` 键值严格对称 |
@@ -69,7 +73,7 @@
 ```bash
 npm install
 npm run test      # 静态类型检查 + 架构守卫 + esbuild 打包 + 单元测试 + XPI 确定性自检
-npm run build:xpi # 用当前编译结果生成 dist/zotero-journalflow-17.1.4.xpi 并回写 update.json SHA-512 校验
+npm run build:xpi # 用当前编译结果生成 dist/zotero-journalflow-17.1.5.xpi 并回写 update.json SHA-512 校验
 ```
 
 ---

@@ -250,14 +250,26 @@ export function buildCardActions(
     retryBtn.type = 'button';
     retryBtn.textContent = S('retry-abstract');
     retryBtn.addEventListener('click', async () => {
+      const generation = state.loadGeneration;
+      const active = () => state.loadGeneration === generation;
       retryBtn!.disabled = true;
       retryBtn!.textContent = S('fetching-abstract');
       try {
         const ok = await ctx.JournalFlow.enrichSingleArticle(article);
+        if (!active()) return;
         if (ok && article.abstract) {
+          const wasTranslated = article._showTranslated;
           refs.abstractEl = renderAbstractBlock(doc, ctx, state, article, refs.abstractWrap, refs.titleEl, translateBtn);
-          if (article._showTranslated) {
-            await ensureTranslation(ctx, article);
+          if (wasTranslated) {
+            try {
+              const translated = await ensureTranslation(ctx, article, active);
+              if (!active()) return;
+              article._showTranslated = translated;
+            } catch {
+              if (!active()) return;
+              article._showTranslated = false;
+              showNotice(doc, state, S('translate-failed'), 'warn');
+            }
             updateArticleText(doc, ctx, state, article, refs.titleEl, refs.abstractEl, translateBtn);
           }
           retryBtn!.remove();
@@ -265,7 +277,7 @@ export function buildCardActions(
         }
         showNotice(doc, state, S('retry-abstract-none'), 'warn');
       } finally {
-        if (retryBtn?.isConnected) {
+        if (active() && retryBtn?.isConnected) {
           retryBtn.disabled = false;
           retryBtn.textContent = S('retry-abstract');
         }
