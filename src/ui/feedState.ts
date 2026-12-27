@@ -52,6 +52,7 @@ export interface FeedViewState {
 }
 
 export interface LibraryImportState {
+  batchImportRunning?: boolean;
   selectedKeys: Set<string>;
   targetCollectionID: number | null;
   collectionsLoaded: boolean;

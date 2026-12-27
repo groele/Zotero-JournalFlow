@@ -36,7 +36,7 @@ function buildCard(
 ): CardElement {
   const card = doc.createElement('div') as CardElement;
   const selKey = articleSelectionKey(article);
-  const selected = state.selectedKeys.has(selKey);
+  const selected = !article._libraryItemID && state.selectedKeys.has(selKey);
   card.dataset.selKey = selKey;
   card.className = ['card', article._read ? 'is-read' : '', selected ? 'is-selected' : '']
     .filter(Boolean)
@@ -53,8 +53,10 @@ function buildCard(
   check.type = 'checkbox';
   check.className = 'card-select';
   check.title = S('select-article');
+  check.disabled = Boolean(article._libraryItemID);
   check.checked = selected;
   check.addEventListener('change', () => {
+    if (article._libraryItemID) { check.checked = false; return; }
     if (check.checked) state.selectedKeys.add(selKey);
     else state.selectedKeys.delete(selKey);
     card.classList.toggle('is-selected', check.checked);

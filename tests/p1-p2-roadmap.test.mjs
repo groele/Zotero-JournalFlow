@@ -299,4 +299,12 @@ test('loadFeed shows skeleton cards on cold load, preserves cards on soft refres
   assert.equal(state.journalStatus['0036-8075'].state, 'ok');
   assert.equal(state.articles.length, 2);
   assert.equal(doc.querySelectorAll('#cards .card').length, 2);
+
+  ctx.JournalFlow.getFeed = async issn => {
+    if (issn === '0036-8075') throw Error('offline');
+    return [makeArticle('10.1038/new', 'Updated paper', 'Nature', issn, '2026-11-14')];
+  };
+  await feedLoad.loadFeed(doc, ctx, state, { force: true, soft: true });
+  assert.deepEqual(Array.from(state.articles, a => a.doi), ['10.1038/new', '10.1126/sci.2']);
+  assert.equal(state.journalStatus['0036-8075'].state, 'error');
 });

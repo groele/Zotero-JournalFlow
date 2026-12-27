@@ -5,6 +5,8 @@ declare const Zotero: any;
 
 const ROOT_JOURNAL_COLLECTION_NAME = 'Zotero-JournalFlow';
 const pendingCollectionCreations = new Map<string, Promise<{ collectionID: number | null; created: boolean }>>();
+type ImportResult = { itemID: number | null; usedFallback: boolean };
+const pendingImports = new Map<string, Promise<ImportResult>>();
 
 function normalizeCollectionName(name: string | null | undefined): string {
   return String(name || '').replace(/\s+/g, ' ').trim();
@@ -164,18 +166,41 @@ export async function addToZoteroByDOI(doi: string, collectionID?: number | null
 export async function importArticleToZotero(
   article: JournalArticle,
   options: { collectionID?: number | null } = {}
-): Promise<{ itemID: number | null; usedFallback: boolean }> {
-  const { collectionID } = await ensureJournalCollection(article.journal, options.collectionID || null);
+): Promise<ImportResult> {
+  const doi = normalizeDOI(article.doi);
+  const key = doi || article.url || JSON.stringify([article.title, article.issn, article.date]);
+  const existing = pendingImports.get(key);
+  if (existing) return existing;
+  const task = importFresh({ ...article, doi }, options.collectionID || null);
+  pendingImports.set(key, task);
+  try { return await task; }
+  finally { pendingImports.delete(key); }
+}
+
+async function importFresh(article: JournalArticle, parentID: number | null): Promise<ImportResult> {
+  const lookup = async () => (await getExistingLibraryDOIs([article.doi], true))[article.doi];
+  if (article.doi) {
+    const found = await lookup();
+    if (found) return { itemID: found, usedFallback: false };
+  }
+  if (parentID && Zotero.Collections?.get) {
+    const parent = Zotero.Collections.get(parentID);
+    if (!parent || parent.deleted || parent.libraryID !== Zotero.Libraries.userLibraryID) {
+      throw new Error('Import destination is no longer available');
+    }
+  }
+  const { collectionID } = await ensureJournalCollection(article.journal, parentID);
   if (article.doi) {
     try {
       const items = await addToZoteroByDOI(article.doi, collectionID);
-      if (items.length) {
-        const first: any = items[0];
-        return { itemID: Number(first?.id || 0) || null, usedFallback: false };
-      }
+      const saved: any = items.find((item: any) => !item?.parentItemID && Number(item?.id) > 0);
+      if (saved) return { itemID: Number(saved.id), usedFallback: false };
     } catch (error) {
       Zotero?.debug?.(`JournalFlow: DOI translator fallback triggered for ${article.doi}: ${error}`);
     }
+    // A translator can save the parent before an attachment step fails.
+    const saved = await lookup();
+    if (saved) return { itemID: saved, usedFallback: false };
   }
 
   if (typeof Zotero === 'undefined' || !Zotero?.Item) {
@@ -210,7 +235,7 @@ export async function importArticleToZotero(
   return { itemID: Number(item.id || 0) || null, usedFallback: true };
 }
 
-export async function getExistingLibraryDOIs(dois: string[]): Promise<Record<string, number>> {
+export async function getExistingLibraryDOIs(dois: string[], strict = false): Promise<Record<string, number>> {
   const result: Record<string, number> = {};
   const normalized = Array.from(new Set(dois.map((d) => normalizeDOI(d)).filter(Boolean)));
   if (!normalized.length || typeof Zotero === 'undefined' || !Zotero?.DB?.queryAsync) {
@@ -247,6 +272,7 @@ export async function getExistingLibraryDOIs(dois: string[]): Promise<Record<str
       }
     }
   } catch (error) {
+    if (strict) throw error;
     Zotero?.debug?.(`JournalFlow: library DOI lookup skipped: ${error}`);
   }
   return result;

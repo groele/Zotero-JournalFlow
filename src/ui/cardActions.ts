@@ -18,7 +18,7 @@ export interface CardActionRefs {
 }
 
 export function articleSelectionKey(article: JournalArticle): string {
-  return articleStateKey(article.doi, article.title) || article.url || article.title;
+  return articleStateKey(article.doi) || article.url || JSON.stringify([article.title, article.issn, article.date]);
 }
 
 export function updateBatchBar(doc: Document, ctx: FeedHostContext, state: FeedUIState): void {
@@ -29,7 +29,7 @@ export function updateBatchBar(doc: Document, ctx: FeedHostContext, state: FeedU
   const count = state.selectedKeys.size;
   bar.hidden = !state.articles.length;
   bar.classList.toggle('has-selection', count > 0);
-  btn.disabled = count === 0;
+  btn.disabled = Boolean(state.batchImportRunning) || count === 0;
   btn.textContent = getString(ctx, 'batch-add').replace('{count}', String(count));
   if (selectAllBtn) {
     selectAllBtn.textContent = getString(ctx, count > 0 ? 'clear-selection' : 'select-all-visible');
@@ -40,22 +40,39 @@ export async function runBatchImport(
   doc: Document,
   ctx: FeedHostContext,
   state: FeedUIState,
-  rerender: () => void
+  rerender: () => void,
+  signal?: AbortSignal
 ): Promise<void> {
-  const btn = doc.getElementById('batch-import-btn') as HTMLButtonElement | null;
-  const targets = state.articles.filter((a) => state.selectedKeys.has(articleSelectionKey(a)));
-  if (!targets.length) return;
-  if (btn) btn.disabled = true;
-
+  if (state.batchImportRunning || signal?.aborted) return;
+  const collectionID = state.targetCollectionID;
+  const targets = new Map<string, JournalArticle>();
+  for (const article of state.articles) {
+    const key = articleSelectionKey(article);
+    if (article._libraryItemID) state.selectedKeys.delete(key);
+    else if (state.selectedKeys.has(key)) targets.set(key, article);
+  }
+  if (!targets.size) { updateBatchBar(doc, ctx, state); return; }
+  state.batchImportRunning = true;
+  updateBatchBar(doc, ctx, state);
   let done = 0;
-  for (const article of targets) {
-    try {
-      await importSingleArticle(ctx, state, article);
-      done++;
-      state.selectedKeys.delete(articleSelectionKey(article));
-    } catch (e) {
-      ctx.Zotero?.debug?.(`[JournalFlow] batch import failed: ${e}`);
+  try {
+    for (const [key, article] of targets) {
+      if (signal?.aborted) break;
+      try {
+        await importSingleArticle(ctx, state, article, collectionID);
+        done++;
+        state.selectedKeys.delete(key);
+      } catch (e) {
+        ctx.Zotero?.debug?.(`[JournalFlow] batch import failed: ${e}`);
+      }
     }
+  } finally {
+    state.batchImportRunning = false;
+  }
+  if (signal?.aborted) return;
+  for (const a of state.articles) {
+    const id = targets.get(articleSelectionKey(a))?._libraryItemID;
+    if (id) a._libraryItemID = id;
   }
   rerender();
   populateCollectionSelector(doc, ctx, state, true);
@@ -63,21 +80,22 @@ export async function runBatchImport(
   showNotice(
     doc,
     state,
-    getString(ctx, 'batch-done').replace('{done}', String(done)).replace('{total}', String(targets.length)),
-    done === targets.length ? 'warn' : 'error'
+    getString(ctx, 'batch-done').replace('{done}', String(done)).replace('{total}', String(targets.size)),
+    done === targets.size ? 'warn' : 'error'
   );
 }
 
 export async function importSingleArticle(
   ctx: FeedHostContext,
   state: FeedUIState,
-  article: JournalArticle
+  article: JournalArticle,
+  collectionID = state.targetCollectionID
 ): Promise<void> {
+  if (article._libraryItemID) return;
   if (typeof ctx.JournalFlow.importArticleToZotero === 'function') {
-    const res = await ctx.JournalFlow.importArticleToZotero(article, {
-      collectionID: state.targetCollectionID,
-    });
-    if (res?.itemID) article._libraryItemID = res.itemID;
+    const res = await ctx.JournalFlow.importArticleToZotero(article, { collectionID });
+    if (!res?.itemID || res.itemID < 1) throw new Error('Import returned no saved item');
+    article._libraryItemID = res.itemID;
   } else {
     await ctx.JournalFlow.addToZoteroByDOI(article.doi);
     article._libraryItemID = -1;
@@ -188,6 +206,11 @@ export function buildCardActions(
     addBtn.disabled = true;
     try {
       await importSingleArticle(ctx, state, article);
+      state.selectedKeys.delete(articleSelectionKey(article));
+      const check = refs.card.querySelector<HTMLInputElement>('.card-select');
+      if (check) { check.disabled = true; check.checked = false; }
+      refs.card.classList.remove('is-selected');
+      updateBatchBar(doc, ctx, state);
       populateCollectionSelector(doc, ctx, state, true);
       addBtn.disabled = false;
       syncAddLabel();

@@ -1,8 +1,14 @@
-# Zotero JournalFlow `v17.1.3`
+# Zotero JournalFlow `v17.1.4`
 
 **Zotero JournalFlow** is a modern Zotero 10–12 (`Gecko 140+ / 153+`) extension for tracking academic journals directly inside Zotero, refactored in strict TypeScript from [Lyz-623/JournalLens (`v0.3.9`)](https://github.com/Lyz-623/JournalLens) to follow the [Zotero Flow](https://github.com/groele) architecture, UI design language, and engineering quality standards.
 
 ---
+
+## Importing a selection
+
+Select the papers and destination before starting a batch. Papers already found in your personal library are excluded from Select All. Each batch keeps its initial destination, and failed papers stay selected for another attempt. Closing the workbench stops the next import after the current one finishes. A failed journal refresh keeps the previous results for that journal.
+
+[Changes in 17.1.4](docs/releases/v17.1.4.md)
 
 ## Storage and backup
 
@@ -50,7 +56,7 @@ The schema includes subscriptions, read markers and stars. It excludes translati
 | Specification | Detail |
 |---|---|
 | **Addon ID** | `journalflow@groele.org` |
-| **Version** | `v17.1.3` |
+| **Version** | `v17.1.4` |
 | **Supported Zotero** | Zotero `10.0` – `12.*` (`Gecko 140+ / 153+`) |
 | **Build Stack** | Strict TypeScript (`ES2023`, `noEmit`) + `esbuild` (`firefox140` IIFE bundles) |
 | **Codebase Hygiene** | 100% TypeScript in `src/`, every module `<= 360` lines, Fluent `en-US` / `zh-CN` symmetry |
@@ -63,7 +69,7 @@ The schema includes subscriptions, read markers and stars. It excludes translati
 ```bash
 npm install
 npm run test      # typecheck + architecture guard + esbuild bundle + unit tests + XPI self-test
-npm run package   # builds deterministic dist/zotero-journalflow-17.1.3.xpi and syncs update.json SHA-512
+npm run build:xpi # builds dist/zotero-journalflow-17.1.4.xpi from current bundles and syncs update.json SHA-512
 ```
 
 ---

@@ -183,6 +183,7 @@ function initWorkbench(): void {
   const { signal } = controller;
 
   const cleanup = () => {
+    state.loadGeneration++;
     controller.abort();
     if (state.figureObserver) {
       state.figureObserver.disconnect();
@@ -282,7 +283,7 @@ function initWorkbench(): void {
   );
   doc.getElementById('batch-import-btn')?.addEventListener(
     'click',
-    () => void runBatchImport(doc, ctx, state, () => renderArticles(doc, ctx, state)),
+    () => void runBatchImport(doc, ctx, state, () => renderArticles(doc, ctx, state), signal),
     { signal }
   );
 

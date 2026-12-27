@@ -63,9 +63,8 @@ export class FeedCoordinator {
     let staleArticles: JournalArticle[] | null = null;
     let fetchDays = days;
 
-    if (force) {
-      await this.cache.deleteByISSN(issn);
-    } else {
+    // Forced refresh bypasses the last good snapshot. Replace it only on success.
+    if (!force) {
       const mem = this.cache.getMemory(key, ttlMs, true);
       if (mem) return this.stampReadingState(mem);
       const disk = await this.cache.getPersisted(key, { maxAgeMs: ttlMs, requireToday: true });

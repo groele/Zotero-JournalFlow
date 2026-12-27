@@ -2,7 +2,7 @@ import { normalizeDOI } from '../services/openalex';
 import { canonicalizePublisher } from '../services/publisherNormalize';
 import type { JournalArticle, JournalSubscription } from '../types';
 import { createSemaphore } from '../utils/concurrency';
-import { renderAbstractBlock, updateBatchBar } from './cardActions';
+import { articleSelectionKey, renderAbstractBlock, updateBatchBar } from './cardActions';
 import { updateBulkTranslateButton } from './cardTranslation';
 import { getCardBindings, renderArticles, renderSkeletonCards } from './cardsRender';
 import { type FeedHostContext, type FeedUIState, clearNotice, getString } from './feedState';
@@ -88,6 +88,7 @@ function patchMetadataCard(doc: Document, ctx: FeedHostContext, state: FeedUISta
 
 function runBackgroundEnrichment(doc: Document, ctx: FeedHostContext, state: FeedUIState, gen: number): void {
   const kickAbstracts = () => {
+    if (gen !== state.loadGeneration) return;
     if (typeof ctx.JournalFlow.enrichFeedAbstracts !== 'function') return;
     if (!state.articles.some((a) => !a.abstract)) return;
     void ctx.JournalFlow.enrichFeedAbstracts(state.articles, (recovered) => {
@@ -196,6 +197,7 @@ export async function loadFeed(
     const now = Date.now();
     const paint = () => {
       renderTimer = null;
+      if (gen !== state.loadGeneration) return;
       lastRender = Date.now();
       state.articles = syncInto(state.articles);
       renderArticles(doc, ctx, state);
@@ -221,6 +223,7 @@ export async function loadFeed(
   await Promise.all(
     targets.map((journal) =>
       gate.run(async () => {
+        if (gen !== state.loadGeneration) return;
         try {
           const batch = await ctx.JournalFlow.getFeed(journal.issn, { force });
           if (gen !== state.loadGeneration) return;
@@ -247,6 +250,7 @@ export async function loadFeed(
         } catch (reason) {
           failures++;
           if (gen === state.loadGeneration) {
+            if (useSoftRefresh) stagedArticles.push(...state.articles.filter(a => a.issn === journal.issn));
             state.journalStatus[journal.issn] = {
               state: 'error',
               error: String((reason as Error)?.message || reason || ''),
@@ -273,10 +277,7 @@ export async function loadFeed(
     renderTimer = null;
   }
 
-  if (gen !== state.loadGeneration) {
-    cards.classList.remove('is-soft-refreshing');
-    return;
-  }
+  if (gen !== state.loadGeneration) return;
 
   state.isRefreshing = false;
   cards.classList.remove('is-soft-refreshing');
@@ -291,6 +292,8 @@ export async function loadFeed(
 
   await annotateLibraryDOIs(ctx, state.articles);
   if (gen !== state.loadGeneration) return;
+  const selectable = new Set(state.articles.filter(a => !a._libraryItemID).map(articleSelectionKey));
+  for (const key of state.selectedKeys) if (!selectable.has(key)) state.selectedKeys.delete(key);
 
   if (failures) {
     status.hidden = false;

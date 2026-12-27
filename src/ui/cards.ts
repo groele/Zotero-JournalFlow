@@ -39,7 +39,7 @@ export function toggleSelectAllVisible(doc: Document, ctx: FeedHostContext, stat
     state.selectedKeys.clear();
   } else {
     const targets = state.articles.filter(
-      (a) => articleMatchesFilter(a, state.filterMode) && articleMatchesSearch(a, state.articleQuery)
+      (a) => !a._libraryItemID && articleMatchesFilter(a, state.filterMode) && articleMatchesSearch(a, state.articleQuery)
     );
     for (const article of targets) {
       state.selectedKeys.add(articleSelectionKey(article));
