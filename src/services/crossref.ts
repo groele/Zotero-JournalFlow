@@ -87,15 +87,16 @@ export function articleDateValue(article: Pick<JournalArticle, 'date'>): number 
   return Date.parse(normalized) || 0;
 }
 
-export async function searchJournals(query: string): Promise<JournalSubscription[]> {
+export async function searchJournals(query: string, signal?: AbortSignal): Promise<JournalSubscription[]> {
   const crossrefURL =
     `https://api.crossref.org/journals?query=${encodeURIComponent(query)}` +
     `&rows=10&mailto=${encodeURIComponent(POLITE_MAILTO)}`;
   const [crRes, oaRes] = await Promise.allSettled([
-    httpGetJSON<any>(crossrefURL),
-    searchJournalsOpenAlex(query),
+    httpGetJSON<any>(crossrefURL, { signal }),
+    searchJournalsOpenAlex(query, signal),
   ]);
 
+  signal?.throwIfAborted();
   const byIssn = new Map<string, JournalSubscription>();
   if (crRes.status === 'fulfilled') {
     const items: any[] = crRes.value?.message?.items || [];
@@ -133,13 +134,14 @@ export async function searchJournals(query: string): Promise<JournalSubscription
   return Array.from(byIssn.values()).slice(0, 12);
 }
 
-export async function getJournalByISSN(issn: string): Promise<JournalSubscription> {
+export async function getJournalByISSN(issn: string, signal?: AbortSignal): Promise<JournalSubscription> {
   const norm = normalizeISSN(issn);
   const url =
     `https://api.crossref.org/journals/${encodeURIComponent(norm)}` +
     `?mailto=${encodeURIComponent(POLITE_MAILTO)}`;
   try {
-    const data = await httpGetJSON<any>(url);
+    const data = await httpGetJSON<any>(url, { signal });
+    signal?.throwIfAborted();
     const j = data?.message || {};
     const issns = Array.isArray(j.ISSN) ? uniqueURLs(j.ISSN.map((v: string) => normalizeISSN(v))) : [norm];
     if (j.title) {
@@ -151,11 +153,13 @@ export async function getJournalByISSN(issn: string): Promise<JournalSubscriptio
       };
     }
   } catch (error) {
+    signal?.throwIfAborted();
     if (typeof Zotero !== 'undefined') {
       Zotero.debug?.(`JournalFlow: Crossref ISSN lookup failed for ${norm}: ${error}`);
     }
   }
-  const oa = await getJournalByISSNOpenAlex(norm);
+  const oa = await getJournalByISSNOpenAlex(norm, signal);
+  signal?.throwIfAborted();
   if (oa) return oa;
   return { issn: norm, title: norm, publisher: '', altIssns: [norm] };
 }

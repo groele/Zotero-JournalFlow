@@ -3,9 +3,9 @@
     "journalflow@groele.org": {
       "updates": [
         {
-          "version": "17.1.5",
-          "update_link": "https://github.com/groele/Zotero-JournalFlow/releases/download/v17.1.5/zotero-journalflow-17.1.5.xpi",
-          "update_hash": "sha512:c437f3a7a4a1a6b09f5e561f420ae18dbfc98749f01930da74b3ccd8ab4e3bcf31b7e52eb8dae45ad989e57d554fdcbc044b17fcb7726dff65f1e9efe92562e0",
+          "version": "17.1.6",
+          "update_link": "https://github.com/groele/Zotero-JournalFlow/releases/download/v17.1.6/zotero-journalflow-17.1.6.xpi",
+          "update_hash": "sha512:e4131b822170824237d16983e474d3ffa6cb5e29fceb084e7f03bacb8988a1a40e678191545c8051db25036b827d50c5e66417c438431d14ae8e95e2043213e1",
           "applications": {
             "zotero": {
               "strict_min_version": "10.0",

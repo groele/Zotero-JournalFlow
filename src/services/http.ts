@@ -47,8 +47,40 @@ export function isChallengeBlockedHTML(html: string): boolean {
   );
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+// Native cancellation may be delivered after the user has closed the search.
+// Settle the caller immediately even if the host never resolves its request.
+function cancellable<T>(
+  signal: AbortSignal | undefined,
+  start: (receive: (cancel: () => void) => void) => Promise<T>
+): Promise<T> {
+  if (!signal) return start(() => {});
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    let cancel: (() => void) | undefined;
+    const abort = () => {
+      reject(signal.reason);
+      try { cancel?.(); } catch { /* The request has already been cancelled. */ }
+    };
+    const receive = (fn: () => void) => {
+      cancel = fn;
+      if (signal.aborted) abort();
+    };
+    const finish = () => signal.removeEventListener('abort', abort);
+    signal.addEventListener('abort', abort, { once: true });
+    try {
+      start(receive).then(resolve, reject).finally(finish);
+    } catch (error) {
+      finish();
+      reject(error);
+    }
+  });
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return cancellable<void>(signal, receive => new Promise(resolve => {
+    const timer = setTimeout(resolve, ms);
+    receive(() => clearTimeout(timer));
+  }));
 }
 
 function retryDelayMs(retryAfterHeader: string | null | undefined, attempt: number): number {
@@ -69,23 +101,27 @@ async function performRequest(
   const maxRetries = options.retries ?? 2;
 
   for (let attempt = 0; ; attempt++) {
+    options.signal?.throwIfAborted();
     if (typeof Zotero !== 'undefined' && Zotero?.HTTP?.request) {
       try {
-        const xhr = await Zotero.HTTP.request(method, url, {
+        const xhr = await cancellable<any>(options.signal, receive => Zotero.HTTP.request(method, url, {
           ...(options.body !== undefined ? { body: options.body } : {}),
           headers,
           timeout,
-        });
+          ...(options.signal ? { cancellerReceiver: receive, errorDelayMax: 0 } : {}),
+        }));
+        options.signal?.throwIfAborted();
         return {
           text: String(xhr.responseText || ''),
           url: String(xhr.responseURL || url),
           status: Number(xhr.status || 200),
         };
       } catch (err: any) {
+        options.signal?.throwIfAborted();
         const status = Number(err?.status || err?.xmlhttp?.status || 0);
         if ((status === 429 || status === 503) && attempt < maxRetries) {
           const retryAfter = err?.xmlhttp?.getResponseHeader?.('Retry-After');
-          await sleep(retryDelayMs(retryAfter, attempt));
+          await sleep(retryDelayMs(retryAfter, attempt), options.signal);
           continue;
         }
         if (status === 401 || status === 403 || status === 429) {
@@ -95,17 +131,20 @@ async function performRequest(
       }
     }
 
-    const ac = !options.signal && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const abort = () => ac?.abort(options.signal?.reason);
+    options.signal?.addEventListener('abort', abort, { once: true });
     const timer = ac ? setTimeout(() => ac.abort(), timeout) : null;
     try {
       const resp = await fetch(url, {
         method,
         ...(options.body !== undefined ? { body: options.body } : {}),
         headers,
-        signal: options.signal || ac?.signal,
+        signal: ac?.signal || options.signal,
       });
+      options.signal?.throwIfAborted();
       if ((resp.status === 429 || resp.status === 503) && attempt < maxRetries) {
-        await sleep(retryDelayMs(resp.headers?.get?.('retry-after'), attempt));
+        await sleep(retryDelayMs(resp.headers?.get?.('retry-after'), attempt), options.signal);
         continue;
       }
       if (!resp.ok) {
@@ -114,13 +153,16 @@ async function performRequest(
         }
         throw new Error(`HTTP ${resp.status} for ${url}`);
       }
+      const text = await resp.text();
+      options.signal?.throwIfAborted();
       return {
-        text: await resp.text(),
+        text,
         url: resp.url || url,
         status: resp.status,
       };
     } finally {
-      if (timer) clearTimeout(timer);
+      options.signal?.removeEventListener('abort', abort);
+      if (timer !== null) clearTimeout(timer);
     }
   }
 }

@@ -45,11 +45,11 @@ export function reconstructAbstractFromInvertedIndex(
   return stripped.length >= 25 ? stripped : text;
 }
 
-export async function searchJournalsOpenAlex(query: string): Promise<JournalSubscription[]> {
+export async function searchJournalsOpenAlex(query: string, signal?: AbortSignal): Promise<JournalSubscription[]> {
   const url =
     `https://api.openalex.org/sources?search=${encodeURIComponent(query)}` +
     `&per-page=10&mailto=${encodeURIComponent(POLITE_MAILTO)}`;
-  const data = await httpGetJSON<any>(url);
+  const data = await httpGetJSON<any>(url, { signal });
   const results: any[] = data?.results || [];
   return results
     .map((src) => {
@@ -68,14 +68,14 @@ export async function searchJournalsOpenAlex(query: string): Promise<JournalSubs
     .filter((j): j is JournalSubscription => Boolean(j));
 }
 
-export async function getJournalByISSNOpenAlex(issn: string): Promise<JournalSubscription | null> {
+export async function getJournalByISSNOpenAlex(issn: string, signal?: AbortSignal): Promise<JournalSubscription | null> {
   const norm = normalizeISSN(issn);
   if (!norm) return null;
   const url =
     `https://api.openalex.org/sources/issn:${encodeURIComponent(norm)}` +
     `?mailto=${encodeURIComponent(POLITE_MAILTO)}`;
   try {
-    const src = await httpGetJSON<any>(url);
+    const src = await httpGetJSON<any>(url, { signal });
     const issnList: string[] = Array.isArray(src?.issn)
       ? src.issn.map((i: string) => normalizeISSN(i)).filter(Boolean)
       : [];

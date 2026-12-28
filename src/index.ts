@@ -201,12 +201,12 @@ export class JournalFlowHost implements JournalFlowService {
     return this.cache.getCacheFilePath();
   }
 
-  searchJournals(query: string): Promise<JournalSubscription[]> {
-    return searchJournals(query);
+  searchJournals(query: string, signal?: AbortSignal): Promise<JournalSubscription[]> {
+    return searchJournals(query, signal);
   }
 
-  getJournalByISSN(issn: string): Promise<JournalSubscription> {
-    return getJournalByISSN(issn);
+  getJournalByISSN(issn: string, signal?: AbortSignal): Promise<JournalSubscription> {
+    return getJournalByISSN(issn, signal);
   }
 
   dedupeArticles(articles: JournalArticle[]): JournalArticle[] {

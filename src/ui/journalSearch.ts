@@ -20,36 +20,39 @@ export function initJournalSearch(
   const input = doc.getElementById('journal-search-input') as HTMLInputElement | null;
   if (!input) return;
 
-  let searchTimer: ReturnType<typeof setTimeout> | null = null;
-  signal.addEventListener(
-    'abort',
-    () => {
-      if (searchTimer) clearTimeout(searchTimer);
-    },
-    { once: true }
-  );
+  let active: { query: string; controller: AbortController } | undefined;
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  const dismiss = () => {
+    if (searchTimer !== undefined) clearTimeout(searchTimer);
+    searchTimer = undefined;
+    active?.controller.abort();
+    active = undefined;
+    hideSearchResults(doc);
+  };
+  signal.addEventListener('abort', dismiss, { once: true });
 
-  input.addEventListener(
-    'input',
-    () => {
-      if (searchTimer) clearTimeout(searchTimer);
-      const query = input.value.trim();
-      if (!query) {
-        hideSearchResults(doc);
-        return;
-      }
-      searchTimer = setTimeout(() => {
-        void runJournalSearch(doc, ctx, state, query, signal, onFollow, onRetryJournal);
-      }, 400);
-    },
-    { signal }
-  );
+  const schedule = () => {
+    const query = input.value.trim();
+    if (active?.query === query) return;
+    dismiss();
+    if (!query || signal.aborted) return;
+    // A reopened search for the same text has a new lifetime. A late
+    // provider must never insert a selectable row into that new search.
+    const controller = new AbortController();
+    active = { query, controller };
+    searchTimer = setTimeout(() => {
+      searchTimer = undefined;
+      void runJournalSearch(doc, ctx, state, query, controller.signal, dismiss, onFollow, onRetryJournal);
+    }, 400);
+  };
+  input.addEventListener('input', schedule, { signal });
+  input.addEventListener('focus', schedule, { signal });
 
   input.addEventListener(
     'keydown',
     (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        hideSearchResults(doc);
+        dismiss();
         input.blur();
       }
     },
@@ -61,7 +64,7 @@ export function initJournalSearch(
     'click',
     (event: MouseEvent) => {
       if (addJournalBox && !addJournalBox.contains(event.target as Node)) {
-        hideSearchResults(doc);
+        dismiss();
       }
     },
     { signal }
@@ -74,6 +77,7 @@ async function runJournalSearch(
   state: FeedUIState,
   query: string,
   signal: AbortSignal,
+  dismiss: () => void,
   onFollow: () => void,
   onRetryJournal?: (issn: string) => void
 ): Promise<void> {
@@ -93,11 +97,12 @@ async function runJournalSearch(
   try {
     if (/^\d{4}-?\d{3}[\dXx]$/.test(query)) {
       const issn = (query.length === 8 ? `${query.slice(0, 4)}-${query.slice(4)}` : query).toUpperCase();
-      found = [await ctx.JournalFlow.getJournalByISSN(issn)];
+      found = [await ctx.JournalFlow.getJournalByISSN(issn, signal)];
     } else {
-      found = await ctx.JournalFlow.searchJournals(query);
+      found = await ctx.JournalFlow.searchJournals(query, signal);
     }
   } catch (e) {
+    if (signal.aborted) return;
     ctx.Zotero?.debug?.(`[JournalFlow] journal search failed: ${e}`);
   }
 
@@ -125,11 +130,11 @@ async function runJournalSearch(
       try { state.journals = ctx.JournalFlow.followJournal(journal); }
         catch { showNotice(doc, state, getString(ctx, 'subscription-write-failed')); return; }
       if (input) input.value = '';
-      hideSearchResults(doc);
+      dismiss();
       setScope(state, { type: 'issn', id: journal.issn });
       renderJournalListTree(doc, ctx, state, onFollow, onRetryJournal);
       onFollow();
-    });
+    }, { signal });
     results.appendChild(item);
   }
 }

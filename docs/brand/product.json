@@ -17,7 +17,7 @@
   "repository": "https://github.com/groele/Zotero-JournalFlow",
   "upstreamRepository": "https://github.com/Lyz-623/JournalLens",
   "addonID": "journalflow@groele.org",
-  "version": "17.1.5",
+  "version": "17.1.6",
   "releaseStatus": "released",
   "license": "MIT"
 }
